@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>S1000 Delay · Offline patcher</title>
+<style>
+*{box-sizing:border-box}body{background:#151a1b;color:#ecede7;font:16px/1.55 system-ui;margin:0}
+main{width:min(92%,620px);margin:8vh auto}header{display:flex;justify-content:space-between;border-bottom:1px solid #53625f;padding-bottom:12px;color:#b0dabf;font:600 13px monospace;letter-spacing:.1em}
+h1{font-size:clamp(32px,6vw,48px);line-height:1.1;letter-spacing:-.045em;margin:30px 0 8px}p{color:#c0cccb}
+section{background:#232b2d;border:1px solid #485555;padding:24px;border-radius:10px;margin:26px 0}
+label{display:block;font-weight:650}input{display:block;width:100%;margin:14px 0;font-size:14px}
+input::file-selector-button,a{display:inline-block;border:none;border-radius:4px;padding:12px 16px;background:#c5ebba;color:#15251a;font-weight:700;text-decoration:none;cursor:pointer;margin-right:12px}
+[hidden]{display:none}output{display:block;background:#c4d1a6;color:#172618;font:15px/1.6 monospace;padding:15px;margin:20px 0 0;border:3px solid #12191a}
+a{margin-top:16px}small{color:#b1bcbd}strong{color:white}
+</style>
+<main><header><span>S1000 DELAY</span><span>OFFLINE / 0.21</span></header>
+<h1>Make a delay disk</h1>
+<p>Use a backup of your own Akai S1000 disk with stock OS 4.40 in the first volume. This experimental build uses the left input and stereo outputs.</p>
+<section><label for="disk">Source disk image</label><input id="disk" type="file" accept=".hds">
+<output id="state" role="status">Waiting for an .hds file</output>
+<a hidden id="save" download="s1000-delay-0.21.hds">Save patched copy</a></section>
+<p><strong>Keep the original.</strong> Choose a new filename when saving. The copy includes all other disk contents, including personal samples. Keep it private.</p>
+<small>Runs entirely in your browser. No upload. Test on a scratch disk with the mixer return muted. This disk starts the dedicated delay instead of the sampler.</small></main>
+<script>
+async function patchDisk(file, payload) {
+  const blockSize = 8192
+  const fail = msg => { throw new Error(msg) }
+  const read = async (offset, length) => new DataView(await file.slice(offset, offset + length).arrayBuffer())
+  const word = (v, p) => v.getUint16(p, true)
+  const digest = async data => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', data)),
+    b => b.toString(16).padStart(2, '0')).join('')
+  if (file.size < 4 * blockSize || file.size % blockSize) fail('Choose a raw Akai .hds disk with 8 KiB blocks.')
+  const header = await read(0, 3 * blockSize)
+  const count = word(header, 0)
+  if (count < 4 || count > 0x1e00 || count * blockSize > file.size) fail('Invalid first partition size.')
+  for (let i = 0; i < 98; i++)
+    if (word(header, 2 + i * 2) !== ((i * 3333) & 65535)) fail('Invalid Akai partition signature.')
+  const dir = word(header, 0xca + 14)
+  if (header.getUint8(0xca + 12) !== 1 || dir < 3 || dir >= count) fail('Missing S1000 volume in the first slot.')
+  const directory = await read(dir * blockSize, blockSize)
+  const entries = []
+  for (let i = 0; i < 126; i++)
+    if (directory.getUint8(24*i + 16) === 0x63) entries.push(24*i)
+  if (entries.length !== 1) fail('The first volume must contain exactly one OS file.')
+  const p = entries[0]
+  const size = directory.getUint32(p + 17, true) & 0xffffff
+  if (word(directory,p + 22) !== 0x428 || size !== 0x18f40) fail('Use the original S1000 4.40 disk image. Already patched images are unsupported.')
+  const os = new Uint8Array(size)
+  const blocks = new Set()
+  let b = word(directory,p + 20)
+  for (let i = 0; i < size; i += blockSize) {
+    if (b < 3 || b >= count || b === dir || blocks.has(b)) fail('Invalid OS allocation chain.')
+    blocks.add(b)
+    const data = await read(b * blockSize, Math.min(blockSize, size - i))
+    os.set(new Uint8Array(data.buffer), i)
+    b = word(header, 0x70a + 2*b)
+  }
+  if (b !== 0xc000) fail('Invalid end of OS allocation chain.')
+  if (await digest(os) !== 'b4bb4cb71066764a4d658c9ee87b54257d672ca74b00653ef01578b88faaafbc')
+    fail('The OS does not match the supported stock 4.40 checksum.')
+  os.set(Uint8Array.from(atob(payload), c => c.charCodeAt(0)), 0x17180)
+  os.set([0xea,0,0,0x64,0x3a], 0x6be0 + 0x167d)
+  os.set([0x63,4], 28)
+  if (await digest(os) !== 'fd33dab89dcba79bdae9472a30dd402046756c5356ac8d30b57a9a34deadebfd')
+    fail('Patched OS verification failed. No copy was created.')
+  const edits = [[dir * blockSize + p + 22, Uint8Array.of(0x63,4)]]
+  let cursor = 0
+  for (const block of blocks) {
+    edits.push([block * blockSize, os.subarray(cursor, cursor + blockSize)])
+    cursor += blockSize
+  }
+  const parts = []
+  cursor = 0
+  for (const [start, bytes] of edits.sort((a,b) => a[0]-b[0])) {
+    parts.push(file.slice(cursor, start), bytes)
+    cursor = start + bytes.length
+  }
+  parts.push(file.slice(cursor))
+  return new Blob(parts, {type:'application/octet-stream'})
+}
+const payload = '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ANHji58UC4keEAvDRExZIDAuMjEgIElOICAgICAgICAgICAgICAgICAgIE1JWCAgICAgICBUWVBFICAgICAgR0FURSAgICAgIFRJTSAgICAgICBTWU5DICAgICAgREVQICAgICAgIEZEQksgICAgICBSQVRJICAgICAgUkFURSAgICAgIFdEVEggICAgICBGSUxUICAgICAgU0hQICAgICAgIFdBUkIgICAgICBJTiAgICAgICAgICAgICAgICAgMSAgIDIgICAzICAgNCAgIFBSRSBOWFQgLSAgICsgACAOIRwiKiM4JEYlkCYOIRghHCImIiojNCM4JEIkRiVQJSIhMCI+I0wkIFNJTkcgRFVBTCAgUkFUIFFVQUQgRlJFRSAgQ0xLIE1PTk8gU1RFUiBTSU5FICBTUVIgUkFORCBPRkYgIDEvMzIxLzE2VCAxLzE2IDEvOFQgIDEvOCAxLzguICAxLzQgIDEvMiAgMS8x////////////////////////////////////////MduAPr0ZAHQFYOjz8WGLv/wOoSgAOwaBD3QTsD47HigAdAg7HoEPdQWwIOg8CIneg/sUcgODxgKLtJsHiwSD+xh1D4M+JAAAdBqhRQwNAIDrEoP7BHUNgz4kAAB0BqEmAA0AgDuHgw91A+kJAYmHgw+DxwWD+wJ1Bb4YD+tIg/sEdRlPqQCAdQPppQCD4A9QsCDo1QdHWL5UD+sqg/sGdQW+LA/rIIP7EnUFvjYP6xaD+xp1Bb5AD+sMg/sUdTcJwHUVvk8Pa8AFAca5BQCs6JgHR+L56Z4A99iDwFFQsC2DPgQLUXUCsCDofgdHWLkCALpEQutKg/sWdQi5AwC6RELrPYP7GHUxqQCAdAiD4A++VA/rsbIK9vIFMDDoSwdHsC7oRQdHiODoPwdHukha6za5BAC6TVPrB0e5AwC6JQABz1dSvgoATzHS9/ZQgMIwiNDoFQdYSXQMCcB16rAgT+gHB+L6Wl+I0Oj+BkeI8AjAdAPo9AaDwwKD+xxzA+mB/qEoAKOBD8MCABQABgAWAAoAGAAOABoAAAAAAAQACAAMABAAEAAAABQABAAWAAgAGAAMABoAEAACAAYACgAOAAAAAIu//A6JPmARsD7omgaHHoEPi7/8DrAg6I0Gge8AIIk+GADHBp0YkAbGBl8REMYGHwABw+ixCLoEYLAM7roAYIqHACDuiIcAKIMGGAAe/g5fEXQRgD5fEQh1CaFgES0AIKMYAMPGBh8AAMcGGACAB8MAAAAAAAAAAAAAAADGBv0WAaEKAKPWEQnAdHGDwA+7GQAx0vfzCcB1AUCj1hGJwaFAAEnT6D0AgIPQ/6PYEUG4AIDT6LsAgCnDoQoAg/gZcwlpwLgABQgu6xox0lO7GQD381uJwYnW0eaLhF8S0+j32AUAgPfg9/Oj3BH32AUAgPcmQAABwBHSiRbaEcMAgIB8GHnJdZBybm9ibGtpiWa8YwJhWl7GW0NZ01ZzVCRS5U+1TZVLhEmCR41FpkPNQYfNiw7WESaLB9H4JotXAtH6EdD3LtgRiejT+CnFAdU2iwQB6HEGuP9/g9AAuvBAq+82i0QEAehxBrj/f4PQAKvvJotHBNH4JotXBtH6EdD3LtoRAcAR0onoidX3LtwRAcAR0gHVNotECAHocQa4/3+D0AC68ECr7zaLRAwB6HEGuP9/g9AAq+8mi0cI0fgmi1cK0foR0Pcu2BGJ6NP4KcUB1TaLRBAB6HEGuP9/g9AAuvBAq+82i0QUAehxBrj/f4PQAKvvJotHDNH4JotXDtH6EdD3LtoRAcAR0onoidX3LtwRAcAR0gHVNotEGAHocQa4/3+D0AC68ECr7zaLRBwB6HEGuP9/g9AAq+8mi0cQ0fgmi1cS0foR0Pcu2BGJ6NP4KcUB1TaLRCAB6HEGuP9/g9AAuvBAq+82i0QkAehxBrj/f4PQAKvvJotHFNH4JotXFtH6EdD3LtoRAcAR0onoidX3LtwRAcAR0gHVNotEKAHocQa4/3+D0AC68ECr7zaLRCwB6HEGuP9/g9AAq+8mi0cY0fgmi1ca0foR0Pcu2BGJ6NP4KcUB1TaLRDAB6HEGuP9/g9AAuvBAq+82i0Q0AehxBrj/f4PQAKvvJotHHNH4JotXHtH6EdD3LtoRAcAR0onoidX3LtwRAcAR0gHVNotEOAHocQa4/3+D0AC68ECr7zaLRDwB6HEGuP9/g9AAq++J6cNQUlO6IoDsqAJ0HLoggOwuix4ACi6IhwQK/sMuOx4CCnQFLokeAAq6EICwYe5bWljPix4CCjseAAp0YoqHBAr+w4keAgo8+HUD6YIAPPp1DccGXwwAAMcGLAAAAMM8+HM8qIB0CyTwoh0AxgYeAP/DgD4dALB1JoA+HgD/dQSiHgDDihYeAMYGHgD/MOT/BhIAuw4AOpdnFXQES3n3w9Hj6Pz2i5e7ByuX2wf34oPAP4PSALl/APfxA4fbB+mc81sNDA4PEBFKARITFBUWF4M+JAAAdAPoBvf/BjAAoQIAgz4sAAB0Sf8GLACDPiwAGXJHicIrBi4AiRYuAMcGLAABAD0wEXIyPZZ4dy3HBjgAAQCJwisWKgCDwiCD+kB2GaMqAIM+JAAAdA/okPbpTe+jLgDHBiwAAQDDAAAAAAAAi4/7B4P7FnIGg/sccgvDg/sOdAWD+wR1QYH+ehh1PLkBAKECAIsWBACHBuMVhxblFTs+4RWJPuEVdR+LNgIAKcahBAAZ0HUSgf42DnMMuQUAgf7BB3MDuRkAw8cG4RUAAMMAAAAAAKgBdAbGBkkWAcOAPkkWAHQyUKECAIsWBACAPkkWAnQOo0oWiRZMFsYGSRYC6xQrBkoWGxZMFoP6AXIHdwc9ZgJzAljD+roEMDDA7roPgOwMA+66YFExwLkKAO+DwgLi+urw/wDwuwCA9+O7ZAD386NAAOgg+8YG/RYBwwAAAAAAix4CAIkeyha6IEDtweAGKcOB64AAgfuAAnYH/wbMFuk07sODDkIAAcODDkIAAsMAAAC6BIDtLfaIKwYaACX/D4P4aMODPkIAAHU7gD4fAAB1DYseKAA7HoEPdAPpNfqAPv0WAHRxgD4fAAB1aqECACsG/hY9dgZyXqECAKP+FsYG/RYA61KhAgArBkYAPZ0IckW6BIDtLfaIKwYaACX/Dz2AAHYbuQgAUegl6lmBPjQAgAB2C+h6/z2AAHYD4unDoQIAo0YAMcCHBkIAqQIAdQPpD+/pf+3DxwafGAAA6PD3oBAAiiYIADsGoRh0MaOhGL+RJoseCAAxyYqPpAa7AQCwIAnJdAtJsC2FHhAAdAKwK+gmANHjg8cEg/sQcuKDPp8YAHQUoZ0YoxgAo7sZxwadGJAGxgYfAAHDYI2VAOA7Fp0YcwSJFp0YgcLTADsWnxh2BIkWnxgw5IPoIGvwCLkIAIqEjxqIBUaDxx7i9GHDUFK6ACDstAGoIHUC9twuACZ5GLoQgLBl7lpYz1BSugAg7LQBqIB1AvbcLgAmehi6EICwZf7A7lpYzwAAvnkYuwQAgDwAdQlGuwYAgDwAdA14Bv4MQ+n77/4E6fbvwwAAAAD//4IAzgBHAQcCNwMZBRQIaAsdEMMWJyBrLS05+0fDUJ5arWUVcgAAAAAAAAAAAAAAAAAAAACDPtUYAHV7gD4fAAB0DKECACsG0xg9rBRyaKECACsG0xg95AZyXKECAKPTGL4CADHAh4THGDHbO4ejGHIOg8MCg/skcvLHhM8YCADR6zucyxhzBYucyxhLiZzLGIO8zxgAdAT/jM8Yg+4CecOhyxiBPgwLCiB1AjHAo80YxwbVGAEAw74AAIP7BHQLcgO+AgCLjMsY6wIxyWvbHoPDDOjRADH/tP85z3MCtIGD/xF1CYO8zxgAdAK0ALoEYLAM7roAYIjg7keD/xJy2P8G1RiDPtUYB3INxwbVGAAAix4YAOiPAMMAAACLHtUYCdt1lIA+HwAAdHuLHhgAgD5fEQB0A+m694A+vRkAdCq5DAA7Hp8Yc02KhwAgOocAKHUOQ4H7gAdzPOLniR4YAMOJHhgA6D8A6w47HrsZdQiDBrsZHugvALoEYLAM7roAYIqHACDuiIcAKP8GGACBPhgAgAdyEMcGGACAB8YGvRkBxgYfAADDugRgsAruugBgiNjuugRgsAvuugBgiPjuwwAAAACJ2IseBAArBjIAGx5iGoPjB4PDCLrgQO+DwgiJ2O+DwghXuRAA821fwwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGJhAIBDIwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAg+CAgAAAAAAAAAAAAAAAAAPgAAAAAAAAAAAAwMAAAgEAgEAgAAHCIyKiYiHAAIDAgICAgcABwiIBAIBD4APhAIECAiHAAQGBQSPhAQAD4CHiAgIhwAGAQCHiIiHAA+IBAIBAQEABwiIhwiIhwAHCIiPCAQDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQIECAQCAQAAAAAAAAAAAAAAAAAAAAAABwiIiI+IiIAHiIiHiIiHgAcIgICAiIcAA4SIiIiEg4APgICHgICPgA+AgIeAgICABwiAjoiIjwAIiIiPiIiIgAcCAgICAgcADgQEBAQEgwAIhIKBgoSIgACAgICAgI+ACI2KioiIiIAIiImKjIiIgAcIiIiIiIcAB4iIh4CAgIAHCIiIioSLAAeIiIeChIiADwCAhwgIB4APggICAgICAAiIiIiIiIcACIiIiIiFAgAIiIiKioqFAAiIhQIFCIiACIiFAgICAgAPiAQCAQCPgA='
+const input = document.querySelector('#disk'), statusLine = document.querySelector('#state'), save = document.querySelector('#save')
+input.onchange = async () => {
+  save.hidden = true
+  if (save.href) URL.revokeObjectURL(save.href)
+  save.removeAttribute('href')
+  const file = input.files[0]
+  if (!file) { statusLine.textContent = 'Waiting for an .hds file'; return }
+  input.disabled = true
+  statusLine.textContent = 'Verifying disk and OS…'
+  try {
+    const out = await patchDisk(file, payload)
+    save.href = URL.createObjectURL(out)
+    statusLine.textContent = '4.40 verified · Delay 0.21 ready'
+    save.hidden = false
+  } catch (err) { statusLine.textContent = err.message }
+  finally { input.disabled = false }
+}
+</script></html>

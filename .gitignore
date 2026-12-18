@@ -1,0 +1,27 @@
+# Publish only reviewed source, documentation and the self-contained patcher.
+/*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/LICENSE
+!/AGENTS.md
+!/BUILDING.md
+!/src/
+/src/*
+!/src/*.asm
+!/scripts/
+/scripts/*
+!/scripts/*.cjs
+!/tests/
+/tests/*
+!/tests/*.cjs
+!/tests/*.lua
+!/docs/
+/docs/*
+!/docs/*.md
+!/tools/
+/tools/*
+!/tools/patcher.html
+!/assets/
+/assets/*
+!/assets/panel.png
