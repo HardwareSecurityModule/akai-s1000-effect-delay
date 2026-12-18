@@ -36,9 +36,13 @@ Read the [full control guide](docs/CONTROLS.md) for the signal path, every param
 
 ## Reload or return to sampling
 
-**Reload a Delay disk.** With the disk idle, mount the intended boot image. Hold DISK for three seconds and release as the S1000 restarts. This runs the ROM boot sequence and clears delay settings and audio.
+**You can switch operating systems without power cycling the S1000.** Reload runs the normal ROM boot sequence and loads the OS on the selected boot disk.
 
-**Return to the stock sampler.** Mute the return, power down, detach the Delay image and restore your original boot disk. Power on again. The patcher changes a disk copy only. The sampler ROM stays intact.
+1. Mute the mixer return and wait until the disk is idle.
+2. On PiSCSI, replace the mounted image at the same SCSI ID with another bootable S1000 disk. To return to sampling, mount your original Akai OS disk.
+3. Hold **DISK** for three seconds and release it as the S1000 restarts. The new disk’s OS will load. If you leave the Delay disk mounted, it reloads Delay.
+
+Reload clears delay settings and audio. If several bootable disks are connected, normal boot priority applies.
 
 ## Alpha limitations
 

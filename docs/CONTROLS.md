@@ -33,7 +33,7 @@ The arrow marks the selected field. CURSOR moves across each row, skips the fixe
 | S1–S4 | Toggle taps 1–4. `+` means active, `−` means muted, blank means unavailable in this type. A tap keeps its mute setting when you change type. |
 | S5 / S6 | Previous / next field. |
 | S7 / S8 | Decrease / increase. Hold for repeat. Free TIM changes by 25 ms on these keys. Use a slow DATA turn for 1 ms. |
-| DISK | Hold three seconds, then release on restart. Boots the selected disk and discards current settings and audio. |
+| DISK | Hold for three seconds, then release on restart. [Mount another boot disk first](../README.md#reload-or-return-to-sampling) to load its OS without power cycling. Reload clears delay settings and audio. |
 
 ## Delay controls
 
