@@ -1,10 +1,37 @@
 # Akai S1000 Effect Delay
 
+## Controls reference
+
+[Full control guide](docs/CONTROLS.md) · [MIDI value chart](docs/CONTROLS.md#midi-chart) · [Installation](#make-a-boot-disk) · [Download patcher](https://github.com/HardwareSecurityModule/akai-s1000-effect-delay/releases/download/v0.21-alpha/patcher.html)
+
+Turn **CURSOR** to select a field and **DATA** to change it. The table follows the screen from left to right, one row at a time.
+
+| Field | Default | MIDI CC | Function |
+| --- | --- | --- | --- |
+| **MIX** | 100% | 91 | Balance gated dry input (0%) and wet echoes (100%). |
+| **TYPE** | QUAD | 13 | Choose SING (one tap), DUAL (1× and 2×), RAT (adjustable second tap) or QUAD (1× through 4×). |
+| **GATE** | −80 dBFS | 20 | Set the input threshold from −80 to 0 dBFS or turn it OFF. Existing echoes ring out when the gate closes. |
+| **TIM** | 250 ms / 1/8 | 12 / 19 | Set the base delay and feedback period. Use CC12 for 25–1,400 ms or CC19 for a clock division. |
+| **SYNC** | FREE | 14 | Switch TIM and RATE between free timing and MIDI Clock (CLK). Each has its own [note division](docs/CONTROLS.md#midi-clock-and-note-divisions). |
+| **DEP** | 0 dB | 21 | Move the gate threshold by up to 80 dB either side of GATE. Zero stops modulation. |
+| **FDBK** | 30% | 15 | Feed 0–100% of the delay back into itself. At 100%, new input can build up quickly. |
+| **RATI** | 150% | 16 | In RAT mode, set tap 2 to 25–200% of TIM. |
+| **RATE** | 2.0 Hz / 1/4 | 22 | Set the gate LFO speed to 0.1–9.9 Hz or one cycle per selected note, from 1/32 to 1/1. |
+| **WDTH** | 80% | 17 | Spread alternating taps from centred (0%) to hard left and right (100%). |
+| **FILT** | 25% | 74 | Darken each trip through the feedback loop. Zero bypasses the filter. |
+| **SHP** | SINE | 23 | Select a smooth sweep (SINE), alternating thresholds (SQR) or a random threshold per cycle (RAND). |
+| **WARB** | 0% | 1 | Add pitch movement to the echoes with a separate 1.35 Hz triangle LFO. |
+| **IN** | MONO | — | Fixed left input with stereo output. The upper meter shows input, the lower strip shows when the gate opens. |
+
+**S1–S4** toggle taps. **S5/S6** select the previous or next field. **S7/S8** decrease or increase the value. Hold **DISK** for three seconds to [reload the selected boot disk](#reload-or-return-to-sampling).
+
+## About the alpha
+
 Turn an Akai S1000 into a **mono-in, stereo-out tape-style delay**. Play through up to four taps, darken the repeats with a feedback filter, add pitch warble, or chop a sustained sound with a MIDI-clocked gate.
 
 **0.21 alpha · Tested on a real S1000 with PiSCSI.** This is an unofficial modification of Akai OS 4.40. It takes over the sampler for the session. The original sampler menus are unavailable until you boot the stock OS again.
 
-[Download the offline patcher](https://github.com/HardwareSecurityModule/akai-s1000-effect-delay/releases/download/v0.21-alpha/patcher.html) · [Controls and MIDI CCs](docs/CONTROLS.md) · [Build and test](BUILDING.md)
+[Starting sounds](docs/CONTROLS.md#starting-sounds) · [Troubleshooting](docs/CONTROLS.md#troubleshooting) · [Build and test](BUILDING.md)
 
 <img src="assets/panel.png" alt="Delay 0.21 screen with the input meter, three columns of controls and four enabled taps" width="600">
 
@@ -29,10 +56,6 @@ Send a short sound. The defaults are **100% wet**, Quad, 250 ms and 30% feedback
 - **Mixer send** — keep MIX at 100%. The mixer already carries the dry sound.
 - **Direct connection** — try MIX 40% so you hear the input alongside the repeats.
 - **Verify input** — set GATE to OFF and MIX to 0%. The upper meter shows input. The lower strip follows the gate.
-
-Turn **CURSOR** to move the arrow and **DATA** to change the value. S1–S4 toggle taps. S5/S6 move between controls. S7/S8 decrease or increase the value.
-
-Read the [full control guide](docs/CONTROLS.md) for the signal path, every parameter, MIDI value ranges, note divisions, example sounds and troubleshooting.
 
 ## Reload or return to sampling
 
