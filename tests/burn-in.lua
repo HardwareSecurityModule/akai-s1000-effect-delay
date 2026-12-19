@@ -1,0 +1,164 @@
+local cfg=assert(io.open('config.txt'))
+local duration,mode,expected=cfg:read('l'):match('(%d+) (%a+) (%d+)')
+cfg:close()
+duration,expected=tonumber(duration),tonumber(expected)
+local m=manager.machine
+local cpu=m.devices[':maincpu']
+local ram=cpu.spaces.program
+local addr=emu.item(m.devices[':l6009'].items['0/m_voices.m_addr'])
+local base=0x3a640
+local function w(n) return ram:read_u16(base+n) end
+local cursor=m.ioport.ports[':DIAL1'].fields.Cursor
+local data=m.ioport.ports[':DIAL2'].fields.Data
+local function turn(t,wheel,dir)
+ local v=math.floor(t*80+0.5)
+ if v>=0 and v<4 then wheel:set_value(((v+1)*dir*64)%256) end
+end
+local started -- tap handles below are global so Lua cannot collect them
+local wetWrites,wetNonzero,bank=0,0,0
+local first,start,prev,prior,sel,mix,cc
+local moves,edits,events,writes,returns=0,0,0,0,0
+local minWet,maxWet=65536,0
+local minGap,maxGap,maxFIFO,maxDrift,maxPause=65536,0,0,0,0
+local adcReads=0
+local lastLCD,lastAudio,checkpoint,failures=0,0,0,0
+local injected,restored,recovered,initialRescue,done
+local function check(ok,why,t)
+ if not ok then
+  failures=failures+1
+  if failures<=5 then print('FAIL',why,t) end
+ end
+end
+-- Keep taps alive for the entire run. Simulate changing left ADC data.
+local value=0
+signal=ram:install_read_tap(0x88f6,0x98f5,'left',function()
+ if started then adcReads=adcReads+1;return value end
+end)
+lcd=cpu.spaces.io:install_write_tap(0x6000,0x6001,'lcd',function()
+ writes=writes+1
+end)
+if mode=='zero' then
+ reads=cpu.spaces.io:install_read_tap(0x40f0,0x40f1,'return',function()
+  if started then returns=returns+1 end
+ end)
+end
+bankProbe=cpu.spaces.io:install_write_tap(0x40e8,0x40e9,'bank',function(a,d) bank=d end)
+pcmProbe=cpu.spaces.io:install_write_tap(0x40f0,0x40f1,'PCM',function(a,d)
+ if started and bank>=8 and bank<=15 then
+  wetWrites=wetWrites+1
+  if d~=0 then wetNonzero=wetNonzero+1 end
+ end
+end)
+-- Instrument the capture poll in volatile emulated RAM for one video frame.
+local site,stub=415,0x2780
+local function stall()
+ assert(w(site)==0x04ba and w(site+2)==0xed80)
+ local code=string.char(0x51,0xb9,0,0,0xe2,0xfe,0x59,0xba,4,0x80,0xc3)
+ for j=1,#code do ram:write_u8(base+stub+j-1,code:byte(j)) end
+ ram:write_u8(base+site,0xe8)
+ ram:write_u16(base+site+1,stub-site-3)
+end
+local committed
+frameProbe=ram:install_write_tap(base+4,base+5,'completed block',function(a,d)
+ committed=d*65536+w(2)
+end)
+watch=emu.add_machine_frame_notifier(function()
+ local now=m.time:as_double()
+ if done or now<12 then return end
+ local frames=ram:read_u32(base+2)
+ -- ADD low / ADC high are separate 8086 instructions. Observe only completed
+ -- increments. A low-word carry can otherwise look like a lost 65536 frames.
+ if started then
+  if frames~=committed and frames%65536==0 then
+   print('CARRY',frames,committed)
+  end
+  frames=committed
+ end
+ if not started and mode=='rollover' then
+  -- Add whole wet rings. Every physical ring and low timer bit stays in phase.
+  frames=frames | 0xfff80000
+  ram:write_u32(base+2,frames)
+ end
+ if started and mode=='rollover' and frames<first then frames=frames+0x100000000 end
+ if not started then
+  first,start,prior,prev,sel,mix,cc=frames,now,frames,writes,w(40),w(12),0
+  committed=frames
+  initialRescue=w(0x16cc)
+  started=true
+ end
+ local t=now-start
+ value=({16000,0,0xc000,512})[1+math.floor(t*4)%4]
+ if mode=='load' or mode=='rollover' then
+  local phase=t%4
+  turn(phase,cursor,1)
+  turn(phase-1,cursor,-1)
+  turn(phase-2,data,-1)
+  turn(phase-3,data,1)
+ elseif mode=='recover' then
+  if not injected and t>=6 then
+   stall()
+   injected=t
+  elseif injected and not restored then
+   ram:write_u8(base+site,0xba)
+   ram:write_u16(base+site+1,0x8004)
+   restored=true
+  end
+ end
+ if sel~=w(40) then moves=moves+1;sel=w(40) end
+ if mix~=w(12) then edits=edits+1;mix=w(12) end
+ events=events+(w(18)-cc)%65536
+ cc=w(18)
+ maxFIFO=math.max(maxFIFO,(w(0xa00)-w(0xa02))%256)
+ local gap=(frames-addr:read(0))%65536
+ local rescues=(w(0x16cc)-initialRescue)%65536
+ if injected and restored and not recovered and rescues>0 and gap>=128 and gap<=768 then
+  recovered=t
+  print('RECOVERY',t-injected,frames-first-22050*t)
+ end
+ if not injected or t-injected>1 then
+  minGap,maxGap=math.min(minGap,gap),math.max(maxGap,gap)
+  check(gap>=128 and gap<=768,'dry guard '..gap,t)
+  for voice=2,9 do
+   local wet=(frames-addr:read(voice)-(voice//2)*44096)%524288
+   minWet,maxWet=math.min(minWet,wet),math.max(maxWet,wet)
+   check(wet>=128 and wet<=768,'wet guard '..voice..' '..wet,t)
+  end
+  check(t-lastAudio<0.05,'audio stopped',t)
+ end
+ if frames~=prior then prior,lastAudio=frames,t end
+ if writes~=prev then
+  maxPause=math.max(maxPause,t-lastLCD)
+  prev,lastLCD=writes,t
+ end
+ check(t-lastLCD<2,'LCD stalled',t)
+ local drift=math.abs(frames-first-22050*t)
+ maxDrift=math.max(maxDrift,drift)
+ if mode~='recover' then
+  check(drift<384,'drift '..drift,t)
+  check(w(22)<1536,'DMA guard',t)
+  check(rescues==0,'unexpected rescue',t)
+ end
+ if t>=3 then check(w(50)==44096,'spacing '..w(50),t) end
+ if t>=checkpoint then
+  print('CHECK',math.floor(t),frames,events,moves,edits,w(22),rescues,gap,writes,w(50))
+  checkpoint=checkpoint+30
+ end
+ if t<duration then return end
+ done=true
+ check(events==expected,'CC count '..events..' expected '..expected,t)
+ check(math.abs(wetWrites-(frames-first))<=32 and wetNonzero>duration*1000,'wet PCM writes',t)
+ if mode=='rollover' then check(frames>=0x100000000,'counter wrap',t) end
+ check(adcReads>duration*22050,'lost ADC probe',t)
+ check(frames-first>524288,'wet ring not covered',t)
+ if mode=='load' or mode=='rollover' then
+  check(moves>=math.floor(t/4)*2 and edits>=math.floor(t/4)*2,'wheel response',t)
+ elseif mode=='recover' then
+  check(recovered and recovered-injected<1 and rescues==1,'recovery',t)
+  check(math.abs(frames-first-22050*t+2048)<384 and t-lastAudio<0.05,'post recovery',t)
+ else
+  check(w(64)==0,'gain',t)
+  check(math.abs(returns-(frames-first))<=32,'return reads',t)
+ end
+ print(string.format('RESULT %s seconds=%.3f frames=%d peakBytes=%d gap=%d..%d wet=%d..%d maxDrift=%.1f fifo=%d cc=%d moves=%d edits=%d lcdPause=%.3f reads=%d rescues=%d failures=%d',
+ failures==0 and 'PASS' or 'FAIL',t,frames-first,w(22),minGap,maxGap,minWet,maxWet,maxDrift,maxFIFO,events,moves,edits,maxPause,returns,rescues,failures))
+end)
