@@ -372,6 +372,14 @@ capture:
 %endif
 %endif
  add si,0x88f6+ch*4096
+%ifdef QUALITY
+ ; The dry copy is already written. Capture the wet input independently,
+ ; then feed its held values into the original, fixed-grid feedback loop.
+ cmp word [quality],0
+ je %%full
+ call reduce_input
+%%full:
+%endif
 %ifdef VINTAGE
  ; Keep dry untouched. Low-pass each pair before decimating the wet input.
  ; [1 2 1]/4, using signed, overflow-safe rounded averages. Carry the last
@@ -485,6 +493,16 @@ block:
 %endif
  ret
 .clean:
+%ifdef QUALITY
+ mov cx,16
+.copy:
+ mov ax,[ss:si]
+ stosw
+ out dx,ax
+ add si,4
+ loop .copy
+ ret
+%else
 %assign i 0
 %rep WET_BLOCK
  mov ax,[ss:si+i*4]
@@ -493,6 +511,7 @@ block:
 %assign i i+1
 %endrep
  ret
+%endif
 
 
 ; The two dry voices read the live input behind a small guard. The eight
@@ -857,11 +876,17 @@ update:
 
 scan: dw 0
 %ifdef GATE
+%ifdef QUALITY
+fields: dw mix,kind,time,sync,feedback,ratio,width,filter,modulation,quality,division,threshold,depth,rate,shape
+%else
 fields: dw mix,kind,time,sync,feedback,ratio,width,filter,modulation,stereo,division,threshold,depth,rate,shape
+%endif
 %ifdef SYNC_LFO
  dw lfo_div
 %endif
-%ifdef MONO_IN
+%ifdef QUALITY
+limits: dw 100,3,1400,1,100,200,100,100,100,3,8,81,80,99,2
+%elifdef MONO_IN
 limits: dw 100,3,1400,1,100,200,100,100,100,0,8,81,80,99,2
 %else
 limits: dw 100,3,1400,1,100,200,100,100,100,1,6,81,80,99,2
@@ -1063,6 +1088,15 @@ commit:
  cmp ax,[si]
  je .done
  mov [si],ax
+%ifdef QUALITY
+ cmp bx,18
+ jne .ordinary
+ ; Switch at a block boundary without moving the readers or erasing tails.
+ mov byte [refresh],1
+ mov word [remaining],0
+ ret
+.ordinary:
+%endif
 %ifdef SYNC_LFO
  cmp bx,6
  je sync_change
@@ -1135,6 +1169,67 @@ find_change:
  dec si
 .equal:
  lea bx,[si-screen]
+ ret
+%endif
+%ifdef QUALITY
+quality: dw 0
+names_quality: db 'CLEAN TAPE VINTGRIME'
+factors: dw 4,6,8,12
+remaining: dw 0
+held: dw 0
+last_adc: dw 0
+; Sample each 3rd, 4th or 6th ADC word with a two-word box filter.
+; SI = next capture address, DX = current pair address. Hold when
+; the next capture is in the future. Carry a straddling pair over wrap.
+reduce_input:
+ pusha
+ mov bx,[quality]
+ shl bx,1
+ mov bx,[factors+bx]
+ mov dx,si
+ mov ax,[ss:si+62]
+ xchg ax,[last_adc]
+ cmp word [remaining],-2
+ jne .inside
+ mov bp,[ss:si]
+ sar ax,1
+ sar bp,1
+ adc ax,bp
+ add si,bx
+ jmp .ready
+.inside:
+ mov ax,[held]
+.ready:
+ add si,[remaining]
+ push es
+ push ds
+ push ss
+ pop ds
+ push ss
+ pop es
+ mov di,0xb900
+ mov cx,16
+.tick:
+ cmp si,dx
+ ja .hold
+ mov ax,[si]
+ mov bp,[si+2]
+ sar ax,1
+ sar bp,1
+ adc ax,bp
+ add si,bx
+.hold:
+ stosw
+ add di,2
+ add dx,4
+ loop .tick
+ pop ds
+ pop es
+ sub si,dx
+ mov [remaining],si
+ mov [held],ax
+ popa
+ mov si,0xb900
  ret
 %endif
 ; IRQ 1 collects MIDI even while the display is being composed.
@@ -1440,7 +1535,11 @@ midi:
  div cx
  add ax,[mins+bx]
  jmp commit
+%ifdef QUALITY
+ccmap: db 91,13,12,14,15,16,17,74,1,24,19
+%else
 ccmap: db 91,13,12,14,15,16,17,74,1,18,19
+%endif
 %ifdef GATE
  db 20,21,22,23
 %endif

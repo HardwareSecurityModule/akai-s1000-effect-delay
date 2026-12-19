@@ -1,7 +1,8 @@
 local cfg=assert(io.open('config.txt'))
-local duration,mode,expected,divisor=cfg:read('l'):match('(%d+) (%a+) (%d+) (%d+)')
+local duration,mode,expected,divisor,quality=cfg:read('l'):match('(%d+) (%a+) (%d+) (%d+) (%d+)')
+quality=quality=='1'
 divisor=tonumber(divisor)
-local rescueOffset=divisor==2 and 0x15c4 or 0x16cc
+local rescueOffset=quality and 0x16c2 or divisor==2 and 0x15c4 or 0x16cc
 cfg:close()
 duration,expected=tonumber(duration),tonumber(expected)
 local m=manager.machine
@@ -33,8 +34,21 @@ local function check(ok,why,t)
 end
 -- Keep taps alive for the entire run. Simulate changing left ADC data.
 local value=0
-signal=ram:install_read_tap(0x88f6,0x98f5,'left',function()
- if started then adcReads=adcReads+1;return value end
+local audition=quality and mode=='zero'
+local function ramp(n) return ((n%2048)-1024)*30 end
+local observed,steps={},{}
+local lastWet,lastDry,q
+local function tally(which,d)
+ observed[which]=(observed[which] or 0)+1
+ if d~=lastWet then steps[which]=(steps[which] or 0)+1 end
+ lastWet=d
+end
+signal=ram:install_read_tap(0x88f6,0x98f5,'left',function(a)
+ if started then
+  adcReads=adcReads+1
+  if audition then return ramp((a-0x88f6)//2)&65535 end
+  return value
+ end
 end)
 lcd=cpu.spaces.io:install_write_tap(0x6000,0x6001,'lcd',function()
  writes=writes+1
@@ -46,7 +60,12 @@ if mode=='zero' then
 end
 bankProbe=cpu.spaces.io:install_write_tap(0x40e8,0x40e9,'bank',function(a,d) bank=d end)
 pcmProbe=cpu.spaces.io:install_write_tap(0x40f0,0x40f1,'PCM',function(a,d)
+ if started and audition and bank==1 then
+  if lastDry then check((d-lastDry)%65536==60 or (d-lastDry)%65536==4156,'dry ramp',wetWrites) end
+  lastDry=d
+ end
  if started and bank>=8 and bank<=15 then
+  if audition then tally(w(2315),d) end
   wetWrites=wetWrites+1
   if d~=0 then wetNonzero=wetNonzero+1 end
  end
@@ -90,7 +109,12 @@ watch=emu.add_machine_frame_notifier(function()
  end
  local t=now-start
  value=({16000,0,0xc000,512})[1+math.floor(t*4)%4]
- if mode=='load' or mode=='rollover' then
+ if audition then
+  turn(t-0.5,cursor,-1)
+  for i=1,3 do turn(t-i*duration/4,data,1) end
+  if t>1 then check(w(40)==18,'QUAL cursor',t) end
+  if t%(duration/4)>1 then check(w(2315)==math.min(3,math.floor(t*4/duration)),'QUAL value',t) end
+ elseif mode=='load' or mode=='rollover' then
   local phase=t%4
   turn(phase,cursor,1)
   turn(phase-1,cursor,-1)
@@ -147,6 +171,14 @@ watch=emu.add_machine_frame_notifier(function()
  end
  if t<duration then return end
  done=true
+ if audition then
+  for i,factor in ipairs({2,3,4,6}) do
+   local n=observed[i-1] or 0
+   local changes=steps[i-1] or 0
+   print('QUALITY',i-1,n,changes)
+   check(n>duration*4000 and math.abs(changes-n*2/factor)<5,'quality cadence '..i,t)
+  end
+ end
  check(events==expected,'CC count '..events..' expected '..expected,t)
  check(math.abs(wetWrites*divisor-(frames-first))<=32 and wetNonzero>duration*1000,'wet PCM writes',t)
  if mode=='rollover' then check(frames>=0x100000000,'counter wrap',t) end

@@ -315,7 +315,9 @@ row_offsets: dw screen,screen+270,screen+540,screen+810,screen+1080,screen+1350,
 positions: dw screen+270,screen+280,screen+540,screen+550,screen+810,screen+820,screen+1080,screen+1090,screen+1350,screen+1360,screen+290,screen+560,screen+830,screen+1100
 names_type: db ' SING DUAL  RAT QUAD'
 names_sync: db ' FREE  CLK'
+%ifndef QUALITY
 names_in: db ' MONO STER'
+%endif
 names_wave: db ' SINE  SQR RAND'
 names_off: db ' OFF '
 names_note: db ' 1/32' ,'1/16T',' 1/16',' 1/8T','  1/8',' 1/8.','  1/4'
@@ -404,7 +406,11 @@ draw_fields:
 .input:
  cmp bx,18
  jne .shape
+%ifdef QUALITY
+ mov si,names_quality
+%else
  mov si,names_in
+%endif
  jmp .word
 .shape:
  cmp bx,26
@@ -524,7 +530,13 @@ draw_fields:
 
 %ifdef QUICK
 ; Indexed by stable field ID. Physical order is 0,2,20,4,6,22,8,10,24,12,14,26,16,18.
-%ifdef MONO_IN
+%ifdef QUALITY
+ ; QUAL occupies the formerly read-only mono input cell.
+%define FULL_NAV
+%elifndef MONO_IN
+%define FULL_NAV
+%endif
+%ifndef FULL_NAV
 forward: dw 2,20,6,22,10,24,14,26,0,0,4,8,12,16
 backward: dw 16,0,20,4,22,8,24,12,26,16,2,6,10,14
 %else

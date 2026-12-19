@@ -1,4 +1,4 @@
-// Offline 0.21 and 0.22 soak. Only the disposable copy is visible to MAME.
+// Offline 0.21 through 0.23 soak. Only the disposable copy is visible to MAME.
 const fs = require('node:fs')
 const path = require('node:path')
 const assert = require('node:assert/strict')
@@ -17,9 +17,10 @@ const image = fs.readFileSync(file)
 const hash = b => createHash('sha256').update(b).digest('hex')
 const engine = image.indexOf(Buffer.from([0xeb,0x4a,0,0,0,0,250,0,3,0,25,0,100,0]))
 const fingerprint = hash(image.subarray(engine,engine+7616))
+const quality = fingerprint === 'a12538236d69e74d0e3277c84cf1edae693ff2c346d181d195c23e0cfeee0855'
 const vintage = fingerprint === 'bdf8b06ad6beeaa3b42bd62fd984ccdc5f7cd006e687025d7d07cadfd782fdc8'
 assert(!vintage || seconds>=50,'Allow at least 50 seconds for the 11 kHz wet ring')
-assert(engine >= 0 && (vintage || fingerprint ===
+assert(engine >= 0 && (quality || vintage || fingerprint ===
   '80e6c3d5360f278428b065b31efe0b52aa0641017d818de38f134c0bfebf25d9'),
   'Unknown engine or layout. Revalidate RAM probes for this build.')
 const dir = fs.mkdtempSync(path.join(build,'run-burn-'))
@@ -35,16 +36,18 @@ function cc(dt,id,value) {
 cc(100,14,127)
 cc(20,19,127)
 cc(20,15,mode==='zero'?0:127)
+if(quality && mode==='recover')cc(20,24,42)
 if(mode==='load'||mode==='rollover'){
   for(let i=0;i<(seconds-5)*100;i++){
-    cc(10,i%100===0?15:74,i%100===0?(i%200===0?127:100):(i*7)%128)
+    if(quality && i%100===50)cc(10,24,(1+Math.floor(i/100))%4*42)
+    else cc(10,i%100===0?15:74,i%100===0?(i%200===0?127:100):(i*7)%128)
   }
 }
 track.push(0,255,47,0)
 const header = Buffer.from('4d546864000000060000000101f44d54726b00000000','hex')
 header.writeUInt32BE(track.length,18)
 fs.writeFileSync(path.join(dir,'cc.mid'),Buffer.concat([header,Buffer.from(track)]))
-fs.writeFileSync(path.join(dir,'config.txt'),[seconds,mode,count,vintage?2:1].join(' '))
+fs.writeFileSync(path.join(dir,'config.txt'),[seconds,mode,count,vintage?2:1,quality?1:0].join(' '))
 fs.writeFileSync(disk,image,{flag:'wx'})
 try {
   const r = spawnSync(path.join(root,'mame/mame.exe'),['s1000','-ramsize','2M',
