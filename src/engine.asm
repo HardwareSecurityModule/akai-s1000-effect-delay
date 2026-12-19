@@ -48,7 +48,14 @@ pending: dw 0
 lastwarp: dw 0
 last_update: dw 0
 last_panel: dw 0
-speed: dw 2048
+%ifdef VINTAGE
+%define WET_BLOCK 8
+%define WET_SPEED 1024
+%else
+%define WET_BLOCK 16
+%define WET_SPEED 2048
+%endif
+speed: dw WET_SPEED
 %macro output 2
  mov dx,%1
  mov ax,%2
@@ -306,8 +313,13 @@ capture:
  ; history is consumed before the block replaces it with fresh output.
  mov ax,0x1000
  mov es,ax
+%ifdef VINTAGE
+ ; The wet CPU history byte offset equals the dry frame count.
+ mov di,bx
+%else
  mov di,bx
  shl di,1
+%endif
  cmp word [spacing_hi],0
  jne %%fetch
  cmp word [spacing],32768
@@ -316,10 +328,19 @@ capture:
  call long_read
  mov bx,[frames]
 %%near:
+%ifdef VINTAGE
+ ; Half-speed write pointer, including carry from the next 64K dry bank.
+ mov ax,[frames+2]
+ shr ax,1
+ rcr bx,1
+%endif
 %endif
  output 0x40e0,bx
  mov dx,0x40e8
  mov ax,[frames+2]
+%ifdef VINTAGE
+ shr ax,1
+%endif
 %ifdef MONO_IN
  and ax,7
  add ax,8
@@ -351,6 +372,31 @@ capture:
 %endif
 %endif
  add si,0x88f6+ch*4096
+%ifdef VINTAGE
+ ; Keep dry untouched. Low-pass each pair before decimating the wet input.
+ ; [1 2 1]/4, using signed, overflow-safe rounded averages. Carry the last
+ ; odd sample across DMA blocks. Reuse the unused mono right silence slot.
+ mov bx,[fir_previous]
+%assign n 0
+%rep 8
+ mov ax,[ss:si+8*n+4]
+ mov dx,ax
+ sar ax,1
+ sar bx,1
+ adc ax,bx
+ mov bx,[ss:si+8*n]
+ sar bx,1
+ sar ax,1
+ adc ax,bx
+ mov [ss:0xb900+4*n],ax
+ mov bx,dx
+%assign n n+1
+%endrep
+ mov [fir_previous],bx
+ mov si,0xb900
+ mov bx,di
+ sub bx,[return_offset]
+%endif
  mov dx,0x40f0
 %ifdef LOOP_FILTER
  mov cx,[lowpass+ch*2]
@@ -379,6 +425,9 @@ capture:
 .done:
  ret
 
+%ifdef VINTAGE
+fir_previous: dw 0
+%endif
 block:
 %ifdef LOOP_FILTER
  or bp,bp
@@ -393,7 +442,7 @@ block:
  or bp,bp
  jz .clean
 %assign i 0
-%rep 16
+%rep WET_BLOCK
  mov ax,[es:bx+i*2]
  imul bp
  add ax,ax
@@ -412,7 +461,7 @@ block:
 .hold:
 %ifdef LIVE_UNITY
  ; Unity feedback still admits input. The signed sum must never wrap.
- mov cx,16
+ mov cx,WET_BLOCK
 .unity:
  mov ax,[es:bx]
  add ax,[ss:si]
@@ -437,7 +486,7 @@ block:
  ret
 .clean:
 %assign i 0
-%rep 16
+%rep WET_BLOCK
  mov ax,[ss:si+i*4]
  stosw
  out dx,ax
@@ -487,6 +536,10 @@ reposition:
  mov ax,30870
 %endif
 .set:
+%ifdef VINTAGE
+ ; TIM, MIDI and the UI remain in dry frames. Feedback needs whole wet words.
+ and ax,0xfffe
+%endif
 %ifdef MONO_IN
  mov word [return_offset],0
  cmp word [spacing_hi],0
@@ -494,7 +547,9 @@ reposition:
  cmp ax,32768
  jae .long
  mov bx,ax
+%ifndef VINTAGE
  shl bx,1
+%endif
  mov [return_offset],bx
 .long:
 %endif
@@ -547,6 +602,13 @@ reposition:
 %ifdef MONO_IN
  ; Single 524288-frame wet history in the upper half of 2 MB.
  mov bp,8
+%ifdef VINTAGE
+ or si,si
+ jz .dry_address
+ shr bx,1
+ rcr cx,1
+.dry_address:
+%endif
  and bx,7
  mov ax,8191
  or si,si
@@ -610,6 +672,12 @@ reposition:
  mov dx,0x4040
  add dx,di
  mov ax,2048
+%ifdef VINTAGE
+ cmp di,4
+ jb .pitch
+ mov ax,WET_SPEED
+.pitch:
+%endif
  out dx,ax
  add di,2
  cmp di,20
@@ -638,9 +706,9 @@ warp:
  shl ax,1
  sub ax,63
  imul word [modulation]
- mov bx,256
+ mov bx,524288/WET_SPEED
  idiv bx
- add ax,2048
+ add ax,WET_SPEED
  cmp ax,[speed]
  je .done
  mov [speed],ax
@@ -1161,7 +1229,7 @@ filtered_block:
 %assign i 0
 .next:
 %ifdef GATE
-%assign pairs 8
+%assign pairs WET_BLOCK/2
 %else
 %assign pairs 4
 %endif
@@ -2346,6 +2414,10 @@ long_read:
  mov bx,[frames+2]
  sub ax,[spacing]
  sbb bx,[spacing_hi]
+%ifdef VINTAGE
+ shr bx,1
+ rcr ax,1
+%endif
  and bx,7
  add bx,8
  mov dx,0x40e0
@@ -2355,7 +2427,7 @@ long_read:
  out dx,ax
  add dx,8
  push di
- mov cx,16
+ mov cx,WET_BLOCK
  rep insw
  pop di
  ret

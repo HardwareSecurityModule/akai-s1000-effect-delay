@@ -33,8 +33,10 @@ const quick=gate&&!process.argv.includes('--legacy-017')
 const lean=quick&&!process.argv.includes('--legacy-018')
 const syncLfo=lean&&!process.argv.includes('--legacy-019')
 const audioLfo=syncLfo&&!process.argv.includes('--legacy-020')
-const version=audioLfo?'0.21':syncLfo?'0.20':lean?'0.19':quick?'0.18':gate?'0.17':retry?'0.16':panelFix?'0.15':bootPaint?'0.14':responsive?'0.13':fine?'0.12':loopFilter?'0.11':liveUnity?'0.10':accelerated&&!precise?"0.9":precise?'0.8':reload?'0.7':newDefaults?'0.6':!trial?'0.2':burst?'0.3':incremental?'0.5':'0.4'
-const revision=syncLfo?0x0463:lean?0x0462:quick?0x0461:gate?0x0460:retry?0x045f:panelFix?0x045e:bootPaint?0x045d:responsive?0x045c:fine?0x045b:loopFilter?0x045a:liveUnity?0x0459:accelerated&&!precise?0x0458:precise?0x0457:reload?0x0456:newDefaults?0x0455:!trial?0x0451:burst?0x0452:incremental?0x0454:0x0453
+const vintage=process.argv.includes('--vintage')
+if(vintage&&!audioLfo)throw Error('Vintage requires the full 0.21 feature set')
+const version=vintage?'0.22':audioLfo?'0.21':syncLfo?'0.20':lean?'0.19':quick?'0.18':gate?'0.17':retry?'0.16':panelFix?'0.15':bootPaint?'0.14':responsive?'0.13':fine?'0.12':loopFilter?'0.11':liveUnity?'0.10':accelerated&&!precise?"0.9":precise?'0.8':reload?'0.7':newDefaults?'0.6':!trial?'0.2':burst?'0.3':incremental?'0.5':'0.4'
+const revision=vintage?0x0464:syncLfo?0x0463:lean?0x0462:quick?0x0461:gate?0x0460:retry?0x045f:panelFix?0x045e:bootPaint?0x045d:responsive?0x045c:fine?0x045b:loopFilter?0x045a:liveUnity?0x0459:accelerated&&!precise?0x0458:precise?0x0457:reload?0x0456:newDefaults?0x0455:!trial?0x0451:burst?0x0452:incremental?0x0454:0x0453
 require('./screen.cjs')(dir,version)
 if(gate){
  const db=Buffer.alloc(162)
@@ -47,7 +49,7 @@ if(fine){
  for(let f=0;f<25;f++)curve.writeUInt16LE(Math.round(32768*2**(-f/25)),2*f)
  fs.writeFileSync(path.join(dir,'curve.bin'),curve)
 }
-run(process.env.NASM||'nasm',[...(audioLfo?['-DAUDIO_LFO']:[]),...(syncLfo?['-DSYNC_LFO','-DMONO_IN']:[]),...(lean?['-DLEAN']:[]),...(quick?['-DQUICK']:[]),...(gate?['-DGATE','-I'+src+'/']:[]),...(retry?['-DEDIT_RETRY']:[]),...(bootPaint?['-DBOOT_PAINT']:[]),...(panelFix?['-DPANEL_FIX']:responsive?['-DRESPONSIVE']:[]),...(loopFilter?['-DLOOP_FILTER']:[]),...(fine?['-DLIVE_UNITY','-DFINE']:liveUnity?['-DLIVE_UNITY','-DWHITE_LABEL']:[]),...(accelerated?["-DACCEL_TIME"]:[]),...(precise?['-DPRECISE']:[]),...(reload?['-DDISK_RELOAD']:[]),...(newDefaults?[]:['-DLEGACY_DEFAULTS']),...(trial?['-DPRESSURE_TRIAL']:[]),...(trial&&!burst?['-DPACED_LCD']:[]),...(incremental?['-DELASTIC_LCD']:[]),'-f','bin',path.join(src,'engine.asm'),'-o','engine.bin'])
+run(process.env.NASM||'nasm',[...(vintage?['-DVINTAGE']:[]),...(audioLfo?['-DAUDIO_LFO']:[]),...(syncLfo?['-DSYNC_LFO','-DMONO_IN']:[]),...(lean?['-DLEAN']:[]),...(quick?['-DQUICK']:[]),...(gate?['-DGATE','-I'+src+'/']:[]),...(retry?['-DEDIT_RETRY']:[]),...(bootPaint?['-DBOOT_PAINT']:[]),...(panelFix?['-DPANEL_FIX']:responsive?['-DRESPONSIVE']:[]),...(loopFilter?['-DLOOP_FILTER']:[]),...(fine?['-DLIVE_UNITY','-DFINE']:liveUnity?['-DLIVE_UNITY','-DWHITE_LABEL']:[]),...(accelerated?["-DACCEL_TIME"]:[]),...(precise?['-DPRECISE']:[]),...(reload?['-DDISK_RELOAD']:[]),...(newDefaults?[]:['-DLEGACY_DEFAULTS']),...(trial?['-DPRESSURE_TRIAL']:[]),...(trial&&!burst?['-DPACED_LCD']:[]),...(incremental?['-DELASTIC_LCD']:[]),'-f','bin',path.join(src,'engine.asm'),'-o','engine.bin'])
 
 const {createHash}=require('node:crypto')
 const image=fs.readFileSync(process.argv[2])

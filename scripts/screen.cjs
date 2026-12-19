@@ -18,7 +18,7 @@ const names=['MIX','TYPE','TIME','SYNC','FDBK','RATIO','WIDTH','FILTER','WARBLE'
 names.forEach((n,i)=>text(1+15*(i%2),9+9*Math.floor(i/2),n))
 text(0,56,'1   2   3   4   PRE NXT -   +')
 module.exports=(dir,version)=>{
- if(version==='0.17'||version==='0.18'||version==='0.19'||version==='0.20'||version==='0.21'){
+ if(version==='0.17'||version==='0.18'||version==='0.19'||version==='0.20'||version==='0.21'||version==='0.22'){
   // Seven rows of text expanded once at boot into the operating framebuffer.
   const labels=['MIX','TYPE','GATE','TIM','SYNC','DEP','FDBK','RATI','RATE','WDTH','FILT','SHP','WARB','IN','']
   const rows=['DLY '+version+'  IN'.padEnd(22)]

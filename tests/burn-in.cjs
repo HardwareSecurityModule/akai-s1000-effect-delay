@@ -1,4 +1,4 @@
-// Offline 0.21 soak. Only the disposable copy is visible to MAME.
+// Offline 0.21 and 0.22 soak. Only the disposable copy is visible to MAME.
 const fs = require('node:fs')
 const path = require('node:path')
 const assert = require('node:assert/strict')
@@ -16,8 +16,11 @@ const image = fs.readFileSync(file)
 // Locate the tested engine even on disks with a different filesystem layout.
 const hash = b => createHash('sha256').update(b).digest('hex')
 const engine = image.indexOf(Buffer.from([0xeb,0x4a,0,0,0,0,250,0,3,0,25,0,100,0]))
-assert(engine >= 0 && hash(image.subarray(engine,engine+7616)) ===
-  '80e6c3d5360f278428b065b31efe0b52aa0641017d818de38f134c0bfebf25d9',
+const fingerprint = hash(image.subarray(engine,engine+7616))
+const vintage = fingerprint === 'bdf8b06ad6beeaa3b42bd62fd984ccdc5f7cd006e687025d7d07cadfd782fdc8'
+assert(!vintage || seconds>=50,'Allow at least 50 seconds for the 11 kHz wet ring')
+assert(engine >= 0 && (vintage || fingerprint ===
+  '80e6c3d5360f278428b065b31efe0b52aa0641017d818de38f134c0bfebf25d9'),
   'Unknown engine or layout. Revalidate RAM probes for this build.')
 const dir = fs.mkdtempSync(path.join(build,'run-burn-'))
 console.log(dir,mode,seconds)
@@ -41,7 +44,7 @@ track.push(0,255,47,0)
 const header = Buffer.from('4d546864000000060000000101f44d54726b00000000','hex')
 header.writeUInt32BE(track.length,18)
 fs.writeFileSync(path.join(dir,'cc.mid'),Buffer.concat([header,Buffer.from(track)]))
-fs.writeFileSync(path.join(dir,'config.txt'),[seconds,mode,count].join(' '))
+fs.writeFileSync(path.join(dir,'config.txt'),[seconds,mode,count,vintage?2:1].join(' '))
 fs.writeFileSync(disk,image,{flag:'wx'})
 try {
   const r = spawnSync(path.join(root,'mame/mame.exe'),['s1000','-ramsize','2M',

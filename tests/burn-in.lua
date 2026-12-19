@@ -1,5 +1,7 @@
 local cfg=assert(io.open('config.txt'))
-local duration,mode,expected=cfg:read('l'):match('(%d+) (%a+) (%d+)')
+local duration,mode,expected,divisor=cfg:read('l'):match('(%d+) (%a+) (%d+) (%d+)')
+divisor=tonumber(divisor)
+local rescueOffset=divisor==2 and 0x15c4 or 0x16cc
 cfg:close()
 duration,expected=tonumber(duration),tonumber(expected)
 local m=manager.machine
@@ -76,14 +78,14 @@ watch=emu.add_machine_frame_notifier(function()
  end
  if not started and mode=='rollover' then
   -- Add whole wet rings. Every physical ring and low timer bit stays in phase.
-  frames=frames | 0xfff80000
+  frames=frames | (divisor==2 and 0xfff00000 or 0xfff80000)
   ram:write_u32(base+2,frames)
  end
  if started and mode=='rollover' and frames<first then frames=frames+0x100000000 end
  if not started then
   first,start,prior,prev,sel,mix,cc=frames,now,frames,writes,w(40),w(12),0
   committed=frames
-  initialRescue=w(0x16cc)
+  initialRescue=w(rescueOffset)
   started=true
  end
  local t=now-start
@@ -110,7 +112,7 @@ watch=emu.add_machine_frame_notifier(function()
  cc=w(18)
  maxFIFO=math.max(maxFIFO,(w(0xa00)-w(0xa02))%256)
  local gap=(frames-addr:read(0))%65536
- local rescues=(w(0x16cc)-initialRescue)%65536
+ local rescues=(w(rescueOffset)-initialRescue)%65536
  if injected and restored and not recovered and rescues>0 and gap>=128 and gap<=768 then
   recovered=t
   print('RECOVERY',t-injected,frames-first-22050*t)
@@ -119,7 +121,7 @@ watch=emu.add_machine_frame_notifier(function()
   minGap,maxGap=math.min(minGap,gap),math.max(maxGap,gap)
   check(gap>=128 and gap<=768,'dry guard '..gap,t)
   for voice=2,9 do
-   local wet=(frames-addr:read(voice)-(voice//2)*44096)%524288
+   local wet=(frames-divisor*addr:read(voice)-(voice//2)*44096)%(524288*divisor)
    minWet,maxWet=math.min(minWet,wet),math.max(maxWet,wet)
    check(wet>=128 and wet<=768,'wet guard '..voice..' '..wet,t)
   end
@@ -146,10 +148,10 @@ watch=emu.add_machine_frame_notifier(function()
  if t<duration then return end
  done=true
  check(events==expected,'CC count '..events..' expected '..expected,t)
- check(math.abs(wetWrites-(frames-first))<=32 and wetNonzero>duration*1000,'wet PCM writes',t)
+ check(math.abs(wetWrites*divisor-(frames-first))<=32 and wetNonzero>duration*1000,'wet PCM writes',t)
  if mode=='rollover' then check(frames>=0x100000000,'counter wrap',t) end
  check(adcReads>duration*22050,'lost ADC probe',t)
- check(frames-first>524288,'wet ring not covered',t)
+ check(frames-first>524288*divisor,'wet ring not covered',t)
  if mode=='load' or mode=='rollover' then
   check(moves>=math.floor(t/4)*2 and edits>=math.floor(t/4)*2,'wheel response',t)
  elseif mode=='recover' then
@@ -157,8 +159,9 @@ watch=emu.add_machine_frame_notifier(function()
   check(math.abs(frames-first-22050*t+2048)<384 and t-lastAudio<0.05,'post recovery',t)
  else
   check(w(64)==0,'gain',t)
-  check(math.abs(returns-(frames-first))<=32,'return reads',t)
+  check(math.abs(returns*divisor-(frames-first))<=32,'return reads',t)
  end
+ print('WET',wetWrites,wetNonzero,22050/divisor)
  print(string.format('RESULT %s seconds=%.3f frames=%d peakBytes=%d gap=%d..%d wet=%d..%d maxDrift=%.1f fifo=%d cc=%d moves=%d edits=%d lcdPause=%.3f reads=%d rescues=%d failures=%d',
  failures==0 and 'PASS' or 'FAIL',t,frames-first,w(22),minGap,maxGap,minWet,maxWet,maxDrift,maxFIFO,events,moves,edits,maxPause,returns,rescues,failures))
 end)
