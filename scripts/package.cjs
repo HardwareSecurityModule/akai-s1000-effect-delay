@@ -6,7 +6,7 @@ const path = require('node:path')
 // Only embed the assembled, original delay payload from the tested build.
 const engine = fs.readFileSync(path.join(process.argv[2], 'engine.bin'))
 assert.equal(createHash('sha256').update(engine).digest('hex'),
-  '4abde52ca295372d73d91db18b5b69fcecc3f093c9bb7aaeed4666e50c3fc5f0')
+  '500b9ac717bbd1e984f015b3a93b0f0e640ecebdaa3ea3873e1427a4e7630536')
 
 async function patchDisk(file, payload) {
   const blockSize = 8192
@@ -46,10 +46,10 @@ async function patchDisk(file, payload) {
     fail('The OS does not match the supported stock 4.40 checksum.')
   os.set(Uint8Array.from(atob(payload), c => c.charCodeAt(0)), 0x17180)
   os.set([0xea,0,0,0x64,0x3a], 0x6be0 + 0x167d)
-  os.set([0x63,4], 28)
-  if (await digest(os) !== 'fd33dab89dcba79bdae9472a30dd402046756c5356ac8d30b57a9a34deadebfd')
+  os.set([0x65,4], 28)
+  if (await digest(os) !== '71289687f138881d6e88d2efbb5a43f9988c4ae06b83c6fafe353e572a60fe8e')
     fail('Patched OS verification failed. No copy was created.')
-  const edits = [[dir * blockSize + p + 22, Uint8Array.of(0x63,4)]]
+  const edits = [[dir * blockSize + p + 22, Uint8Array.of(0x65,4)]]
   let cursor = 0
   for (const block of blocks) {
     edits.push([block * blockSize, os.subarray(cursor, cursor + blockSize)])
@@ -80,12 +80,12 @@ input::file-selector-button,a{display:inline-block;border:none;border-radius:4px
 [hidden]{display:none}output{display:block;background:#c4d1a6;color:#172618;font:15px/1.6 monospace;padding:15px;margin:20px 0 0;border:3px solid #12191a}
 a{margin-top:16px}small{color:#b1bcbd}strong{color:white}
 </style>
-<main><header><span>S1000 DELAY</span><span>OFFLINE / 0.21</span></header>
+<main><header><span>S1000 DELAY</span><span>OFFLINE / 0.23</span></header>
 <h1>Make a delay disk</h1>
 <p>Use a backup of your own Akai S1000 disk with stock OS 4.40 in the first volume. This experimental build uses the left input and stereo outputs.</p>
 <section><label for="disk">Source disk image</label><input id="disk" type="file" accept=".hds">
 <output id="state" role="status">Waiting for an .hds file</output>
-<a hidden id="save" download="s1000-delay-0.21.hds">Save patched copy</a></section>
+<a hidden id="save" download="s1000-delay-0.23.hds">Save patched copy</a></section>
 <p><strong>Keep the original.</strong> Choose a new filename when saving. The copy includes all other disk contents, including personal samples. Keep it private.</p>
 <small>Runs entirely in your browser. No upload. Test on a scratch disk with the mixer return muted. This disk starts the dedicated delay instead of the sampler.</small></main>
 <script>
@@ -103,7 +103,7 @@ input.onchange = async () => {
   try {
     const out = await patchDisk(file, payload)
     save.href = URL.createObjectURL(out)
-    statusLine.textContent = '4.40 verified · Delay 0.21 ready'
+    statusLine.textContent = '4.40 verified · Delay 0.23 ready'
     save.hidden = false
   } catch (err) { statusLine.textContent = err.message }
   finally { input.disabled = false }

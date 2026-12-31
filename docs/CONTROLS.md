@@ -1,4 +1,4 @@
-# S1000 Delay 0.21 · Control guide
+# S1000 Delay 0.23 · Control guide
 
 [Installation and recovery](../README.md) · [MIDI chart](#midi-chart) · [Starting sounds](#starting-sounds) · [Troubleshooting](#troubleshooting)
 
@@ -19,10 +19,10 @@ MIX    TYPE    GATE
 TIM    SYNC    DEP
 FDBK   RATI    RATE
 WDTH   FILT    SHP
-WARB   IN
+WARB   QUAL
 ```
 
-The arrow marks the selected field. CURSOR moves across each row, skips the fixed IN label and wraps at either end. From MIX, two forward steps reach GATE. One backward step reaches WARB.
+The arrow marks the selected field. CURSOR moves across each row and wraps at either end. From MIX, two forward steps reach GATE. One backward step reaches QUAL.
 
 **Upper meter** shows the raw left input, roughly −48 to −1 dBFS, with a brief peak hold near full scale. **Lower strip** mirrors the bar length while the gate is open and goes blank when it closes. It indicates gate state rather than output loudness. The display can miss very fast chops. The detector checks three frames per 16-frame block, so a short hit may slip past it.
 
@@ -48,7 +48,7 @@ The arrow marks the selected field. CURSOR moves across each row, skips the fixe
 | **WDTH** | 80% | Stereo spread, 0–100% in 5-point steps. Zero sends each tap equally to both outputs. At 100%, odd and even taps sit on opposite sides. A single tap can therefore disappear from one output. |
 | **FILT** | 25% | Feedback low-pass amount, 0–100%. Zero bypasses filtering. Larger settings progressively darken the repeats. The scale describes an amount, not a cutoff frequency. Even 1% engages the paired-sample filter. |
 | **WARB** | 0% | Pitch movement on the wet taps, 0–100% in 5-point steps. A separate triangle LFO runs at about 1.35 Hz. Try 5–15% for gentle tape movement. RATE and SHP do not change this oscillator. |
-| **IN** | MONO | Fixed left analogue input. The right input is ignored. The main outputs remain stereo. |
+| **QUAL** | CLEAN | Set the wet input rate to 22.05, 14.7, 11.025 or 7.35 kHz. [Compare the four settings](QUALITY.md). |
 
 ### Tap patterns
 
@@ -95,6 +95,7 @@ Connect sequencer MIDI OUT to S1000 MIDI IN. Reception is omni, so CCs on any MI
 | 21 | DEP | 0–80 dB. Value 64 gives 40 dB. |
 | 22 | RATE | 0.1–9.9 Hz in FREE, note division in CLK. Send CC14 first. |
 | 23 | SHP | 0–31 SINE, 32–95 SQR, 96–127 RAND |
+| 24 | QUAL | 0–21 CLEAN, 22–63 TAPE, 64–105 VINT, 106–127 GRIME |
 | 91 | MIX | 0 dry through 127 wet |
 
 Tap toggles are front-panel controls. There are no MIDI CC assignments for S1–S4 in this release.
@@ -135,7 +136,7 @@ These are manual starting points. Boot defaults apply to fields left out.
 
 | Symptom | Check |
 | --- | --- |
-| Nothing on either meter | Use the left input, check the source and input gain, and confirm the header says DLY 0.21. |
+| Nothing on either meter | Use the left input, check the source and input gain, and confirm the header says DLY 0.23. |
 | Upper meter active, lower strip blank | Set GATE to OFF or lower the threshold. Set DEP to zero to remove modulation. |
 | Both strips active, silence at the outputs | Try MIX 0%, check both main outputs and turn WDTH down. At 100% wet, enable at least one available tap and wait for its delay. |
 | CLK sounds steady | Check the gate at MIX 0% first. Check sequencer clock transmission, DEP, and source level. With Quad, a tap arriving halfway through a gate cycle can fill the gaps. Match TIM and RATE to hear more distinct chops. |

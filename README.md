@@ -2,7 +2,7 @@
 
 ## Controls reference
 
-[Full control guide](docs/CONTROLS.md) · [MIDI value chart](docs/CONTROLS.md#midi-chart) · [Installation](#make-a-boot-disk) · [Download patcher](https://github.com/HardwareSecurityModule/akai-s1000-effect-delay/releases/download/v0.21-alpha/patcher.html)
+[▶ Listen to the SH-101 demo](https://raw.githubusercontent.com/HardwareSecurityModule/akai-s1000-effect-delay/main/assets/sh101-s1000-delay.wav) · [Full control guide](docs/CONTROLS.md) · [MIDI value chart](docs/CONTROLS.md#midi-chart) · [Installation](#make-a-boot-disk) · [Download patcher](https://github.com/HardwareSecurityModule/akai-s1000-effect-delay/releases/download/v0.23-alpha/patcher.html)
 
 Turn **CURSOR** to select a field and **DATA** to change it. The table follows the screen from left to right, one row at a time.
 
@@ -21,19 +21,25 @@ Turn **CURSOR** to select a field and **DATA** to change it. The table follows t
 | **FILT** | 25% | 74 | Darken each trip through the feedback loop. Zero bypasses the filter. |
 | **SHP** | SINE | 23 | Select a smooth sweep (SINE), alternating thresholds (SQR) or a random threshold per cycle (RAND). |
 | **WARB** | 0% | 1 | Add pitch movement to the echoes with a separate 1.35 Hz triangle LFO. |
-| **IN** | MONO | — | Fixed left input with stereo output. The upper meter shows input, the lower strip shows when the gate opens. |
+| **QUAL** | CLEAN | 24 | Choose the [wet input rate](docs/QUALITY.md) with CLEAN, TAPE, VINT or GRIME. The dry signal and existing echoes keep their timing. |
 
 **S1–S4** toggle taps. **S5/S6** select the previous or next field. **S7/S8** decrease or increase the value. Hold **DISK** for three seconds to [reload the selected boot disk](#reload-or-return-to-sampling).
+
+## SH-101 demo
+
+[**▶ Listen to the Roland SH-101 through Akai S1000 Delay 0.23**](https://raw.githubusercontent.com/HardwareSecurityModule/akai-s1000-effect-delay/main/assets/sh101-s1000-delay.wav) · 19 seconds · stereo WAV
+
+Recorded on a real S1000. Listen for the filter sweep around 14 seconds. I’m adjusting the SH-101 live while the earlier notes echo underneath.
 
 ## About the alpha
 
 Turn an Akai S1000 into a **mono-in, stereo-out tape-style delay**. Play through up to four taps, darken the repeats with a feedback filter, add pitch warble, or chop a sustained sound with a MIDI-clocked gate.
 
-**0.21 alpha · Tested on a real S1000 with PiSCSI.** This is an unofficial modification of Akai OS 4.40. It takes over the sampler for the session. The original sampler menus are unavailable until you boot the stock OS again.
+**0.23 alpha · Tested on a real S1000 with PiSCSI.** This is an unofficial modification of Akai OS 4.40. It takes over the sampler for the session. The original sampler menus are unavailable until you boot the stock OS again.
 
 [Starting sounds](docs/CONTROLS.md#starting-sounds) · [Troubleshooting](docs/CONTROLS.md#troubleshooting) · [Build and test](BUILDING.md)
 
-<img src="assets/panel.png" alt="Delay 0.21 screen with the input meter, three columns of controls and four enabled taps" width="600">
+<img src="assets/panel.png" alt="Delay 0.23 screen with the input meter, three columns of controls and four enabled taps" width="600">
 
 *The delay screen captured in MAME.*
 
@@ -42,12 +48,12 @@ Turn an Akai S1000 into a **mono-in, stereo-out tape-style delay**. Play through
 You need an Akai S1000 with at least 2 MB of sample RAM, a way to boot a hard disk image such as PiSCSI, and your own **stock S1000 OS 4.40** on a raw Akai `.hds` image. Use the first volume in the first partition. It must contain exactly one OS file. A ROM dump, floppy image, previous Delay build or Enhanced OS will fail verification.
 
 1. **Back up your disk and save your samples and programs.** Booting Delay clears RAM. Keep your original disk available for recovery.
-2. Download `patcher.html` from the [alpha release](https://github.com/HardwareSecurityModule/akai-s1000-effect-delay/releases/tag/v0.21-alpha). Open the downloaded file in a modern browser. It works offline without installing any tools.
+2. Download `patcher.html` from the [alpha release](https://github.com/HardwareSecurityModule/akai-s1000-effect-delay/releases/tag/v0.23-alpha). Open the downloaded file in a modern browser. It works offline without installing any tools.
 3. Choose your backup `.hds` file. The patcher checks the disk structure and the original OS checksum, applies the modifications in memory and verifies the result.
-4. Select **Save patched copy**. Use the new filename `s1000-delay-0.21.hds`. Never overwrite your original. The copy includes all other files on that disk, including personal samples.
+4. Select **Save patched copy**. Use the new filename `s1000-delay-0.23.hds`. Never overwrite your original. The copy includes all other files on that disk, including personal samples.
 5. With the sampler off, mount the new image as a SCSI hard disk. We used PiSCSI **ID 5**, LUN 0. Use a free ID on your bus. For the first test, make this the only bootable disk and remove any floppy.
 6. Mute the mixer return, connect the source to the **left analogue input** and connect **both main outputs** to the mixer. Avoid feeding the return back into its own send.
-7. Power on. Look for **DLY 0.21** on the LCD. The disk reports 4.99 for boot selection. The delay screen identifies the actual release.
+7. Power on. Look for **DLY 0.23** on the LCD. The disk uses revision `0x0465` for boot selection. The delay screen identifies the actual release.
 
 ## Hear your first echo
 
@@ -70,7 +76,7 @@ Reload clears delay settings and audio. If several bootable disks are connected,
 ## Alpha limitations
 
 - Settings and delay memory reset at boot. There is no patch storage yet.
-- Audio runs at 22.05 kHz. The dry path is digital with about 17.4 ms of buffering plus converter latency. Use a mixer send for a direct dry signal.
+- The dry path and delay buffer run at 22.05 kHz. QUAL changes how often new audio enters the delay. The dry path is digital with about 17.4 ms of buffering plus converter latency. Use a mixer send for a direct dry signal.
 - Abrupt time, tap or gate changes can click. High feedback can build up quickly. Start at low return volume.
 - Audio takes priority over the screen. Very fast edits can briefly lag. Short transients can escape the gate detector.
 - Hardware testing covers the S1000. Other Akai models and disk formats are unverified.
@@ -84,7 +90,7 @@ Reload clears delay settings and audio. If several bootable disks are connected,
 | [tools](tools) | [Self-contained offline patcher](tools/patcher.html) |
 | [tests](tests) | MAME simulations and patcher verification |
 | [docs](docs) | [Control reference](docs/CONTROLS.md) and [roadmap](docs/ROADMAP.md) |
-| [assets](assets) | Front panel screenshot |
+| [assets](assets) | Front panel screenshot and SH-101 demo recording |
 
 ## Licence
 

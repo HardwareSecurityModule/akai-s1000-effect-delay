@@ -80,7 +80,7 @@ if(scenario==='lfo-clock'){
  const assert=require('node:assert/strict')
  assert.match(log,/CLOCK PASS/)
  const osc=log.split(/\r?\n/).filter(l=>l.startsWith('OSC')).map(l=>l.trim().split(/\s+/).slice(1).map(Number))
- if(image.includes(Buffer.from('DLY 0.21'))){
+ if(['0.21','0.22','0.23'].some(v=>image.includes(Buffer.from('DLY '+v)))){
   for(let group=1;group<=9;group++){
    const data=osc.filter(r=>r[0]===group && r[1]>12.25+3*(group-1)+1.3)
    assert(data.length>120)
@@ -217,7 +217,7 @@ if(audio){
  }
  if(scenario==='uart'){
   const assert=require('node:assert/strict')
-  if(image.includes(Buffer.from('DLY 0.21'))){
+  if(['0.21','0.22','0.23'].some(v=>image.includes(Buffer.from('DLY '+v)))){
    const strip=log.split(/\r?\n/).filter(l=>l.startsWith('STRIP')).map(l=>l.trim().split(/\s+/).slice(1).map(Number))
    assert(strip.length>150 && strip.every(r=>r[1]===129))
    assert(new Set(strip.map(r=>r[2])).size===2,'gate indicator')

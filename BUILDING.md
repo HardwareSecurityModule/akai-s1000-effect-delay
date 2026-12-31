@@ -1,10 +1,10 @@
-# Building and testing Delay 0.21
+# Building and testing Delay 0.23
 
-For normal use, download [the standalone patcher](https://github.com/HardwareSecurityModule/akai-s1000-effect-delay/releases/download/v0.21-alpha/patcher.html) and follow the [installation guide](README.md). These steps are for contributors rebuilding the patch from source.
+For normal use, download [the standalone patcher](https://github.com/HardwareSecurityModule/akai-s1000-effect-delay/releases/download/v0.23-alpha/patcher.html) and follow the [installation guide](README.md). These steps are for contributors rebuilding the patch from source.
 
 ## Local prerequisites
 
-- Windows with Node.js 24 and NASM 2.16.03, the versions used for this build. The scripts use Node built-ins. Put NASM on PATH or set the NASM environment variable to the executable path.
+- Windows with Node.js 24 and NASM 2.16.03, the versions used for this build. Use NASM 2.16.03 for byte-identical output. NASM 2.15.05 changes two bytes and fails the release hash check. The scripts use Node built-ins. Put NASM on PATH or set the NASM environment variable to the executable path.
 - MAME 0.289 at `mame/mame.exe`, with your own working S1000 ROM set under `mame/roms`. The harness uses the `s1000` driver, `v440` BIOS, 2 MB and a scratch SCSI disk at ID 5.
 - A backup of a stock S1000 OS 4.40 hard disk image. The first volume of the first partition must have one OS entry. Its 102,208-byte OS file must have SHA-256 `b4bb4cb71066764a4d658c9ee87b54257d672ca74b00653ef01578b88faaafbc`. This is the hash of the OS file inside the disk.
 - Space for a copy of the disk, an emulator copy and WAV recordings. Every run creates a separate ignored directory under `build/`.
@@ -24,13 +24,13 @@ The first line gives the output directory. Wait for **PASS** before using the re
 
 ```powershell
 $run = 'build/run-XXXXXX'
-$disk = Join-Path $run 's1000-delay-0.21.hds'
+$disk = Join-Path $run 's1000-delay-0.23.hds'
 node tests/test-patcher.cjs $stock $disk
 ```
 
 The build generates LCD glyphs and numeric tables, assembles `src/engine.asm` with `src/gate.asm`, verifies the stock OS, installs the delay code and writes a new disk. The emulator runs against a second copy. The startup check compares all 1,920 LCD bytes and verifies capture, control input, MIDI changes, output and disk integrity.
 
-The disk and OS headers use 4.99 for boot selection. Use the on-screen DLY number to identify the release. The historical option `--legacy-020` after the input filename selects the previous oscillator for comparison.
+The disk and OS headers use revision `0x0465` for boot selection. Use the on-screen DLY number to identify the release. Use `--legacy-021` to build the previous release. See the [quality tests](docs/QUALITY.md#local-builds) for the current build. The historical option `--legacy-020` after the input filename selects the previous oscillator for comparison.
 
 ## Focused checks
 

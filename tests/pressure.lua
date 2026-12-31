@@ -71,8 +71,9 @@ local datafile=bin:read(7616)
 bin:seek("set",0x801c)
 local version=string.unpack("<I2",bin:read(2))
 compact=version>=0x0460
-local audioLfo=datafile:find('DLY 0.21',1,true)~=nil
+local audioLfo=datafile:find('DLY 0%.2[123]')~=nil
 local mono=version>=0x463
+local fixedInput=mono and version<0x465
 local quick=version>=0x461
 bin:close()
 
@@ -227,7 +228,7 @@ watch=emu.add_machine_frame_notifier(function()
    send(176,20,80,21,38,23,64,14,127)
    idx=1
   end
-  for j=0,(mono and 4 or 5) do dials(now-10.1-0.15*j,cursor,-1) end
+  for j=0,(fixedInput and 4 or 5) do dials(now-10.1-0.15*j,cursor,-1) end
   if idx==1 and now>=11.1 then
    assert(w(40)==24 and w(36)==1)
    label('  1/4')
@@ -319,7 +320,7 @@ watch=emu.add_machine_frame_notifier(function()
   local order=quick and {0,2,20,4,6,22,8,10,24,12,14,26,16,18} or {0,2,4,6,8,10,12,14,16,18,20,22,24,26}
   local slot=math.floor((now-10)*5+0.5)
   local t=now-10-slot/5
-  local count=mono and 13 or 14
+  local count=fixedInput and 13 or 14
   local i=slot%(2*count)
   local field=order[(i<count and i or 2*count-i)%count+1]
   if slot>0 then dials(t,cursor,(i>0 and i<=count) and 1 or -1) end
@@ -413,7 +414,7 @@ watch=emu.add_machine_frame_notifier(function()
    scale=2
   end
   dials(now-11,data,-1)
-  for j=0,(mono and 2 or quick and 3 or compact and 6 or 2) do dials(now-12-j*0.25,cursor,-1) end
+  for j=0,(fixedInput and 2 or quick and 3 or compact and 6 or 2) do dials(now-12-j*0.25,cursor,-1) end
   dials(now-14,data,1)
   if now>=15 and now<15.2 then key:set_value(1) else key:clear_value() end
   dials(now-16,cursor,1)
@@ -475,7 +476,7 @@ watch=emu.add_machine_frame_notifier(function()
   return
  end
  if fine then
-  for j=0,(mono and 2 or quick and 3 or compact and 6 or 2) do dials(now-11-0.21*j,cursor,-1) end
+  for j=0,(fixedInput and 2 or quick and 3 or compact and 6 or 2) do dials(now-11-0.21*j,cursor,-1) end
   for _,t in ipairs({13,13.5,13.625,13.7}) do dials(now-t,data,1) end
   dials(now-13.775,data,-1)
   dials(now-14.275,data,-1)

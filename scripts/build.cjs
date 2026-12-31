@@ -35,7 +35,7 @@ const syncLfo=lean&&!process.argv.includes('--legacy-019')
 const audioLfo=syncLfo&&!process.argv.includes('--legacy-020')
 const vintage=process.argv.includes('--vintage')
 if(vintage&&!audioLfo)throw Error('Vintage requires the full 0.21 feature set')
-const quality=process.argv.includes('--quality')
+const quality=process.argv.includes('--quality') || (audioLfo && !vintage && !process.argv.includes('--legacy-021'))
 if(quality&&(!audioLfo||vintage))throw Error('Use --quality on its own')
 const version=quality?'0.23':vintage?'0.22':audioLfo?'0.21':syncLfo?'0.20':lean?'0.19':quick?'0.18':gate?'0.17':retry?'0.16':panelFix?'0.15':bootPaint?'0.14':responsive?'0.13':fine?'0.12':loopFilter?'0.11':liveUnity?'0.10':accelerated&&!precise?"0.9":precise?'0.8':reload?'0.7':newDefaults?'0.6':!trial?'0.2':burst?'0.3':incremental?'0.5':'0.4'
 const revision=quality?0x0465:vintage?0x0464:syncLfo?0x0463:lean?0x0462:quick?0x0461:gate?0x0460:retry?0x045f:panelFix?0x045e:bootPaint?0x045d:responsive?0x045c:fine?0x045b:loopFilter?0x045a:liveUnity?0x0459:accelerated&&!precise?0x0458:precise?0x0457:reload?0x0456:newDefaults?0x0455:!trial?0x0451:burst?0x0452:incremental?0x0454:0x0453
