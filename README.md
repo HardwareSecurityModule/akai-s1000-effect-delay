@@ -1,4 +1,7 @@
 # Akai S1000 Effect Delay
+I had a mad thought that I could repurpose the S1000 as a digital delay unit, so here it is! It isn't perfect yet, but it sounds decent (sound demo from my SH-101 below) - completely replaces the sampler OS with the delay. Try it, have fun, give feedback. I'll keep developing it in the meantime to try and make it solidly reliable and with more features as you'd expect from a digital delay - at the moment it has up to four taps, modulation for that space echo warble, plus you can adjust the quality level down from 16 bit to 8 - it just lops off the appropriate bits of the incoming sample.
+
+Made by machine, directed by human.
 
 ## Controls reference
 
