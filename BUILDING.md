@@ -1,6 +1,6 @@
 # Building and testing Delay 0.23
 
-For normal use, download [the standalone patcher](https://github.com/HardwareSecurityModule/akai-s1000-effect-delay/releases/download/v0.23-alpha/patcher.html) and follow the [installation guide](README.md). These steps are for contributors rebuilding the patch from source.
+For normal use, download [the bootable SCSI image](https://github.com/HardwareSecurityModule/akai-s1000-effect-delay/releases/download/v0.23-scsi/s1000-delay-0.23-136KiB.hds) and follow the [installation guide](README.md). These steps are for contributors rebuilding the patch from source.
 
 ## Local prerequisites
 
@@ -75,4 +75,20 @@ node tests/test-patcher.cjs $stock $disk
 
 The packager checks the assembled engine against the approved release hash before embedding it in `tools/patcher.html`. It never embeds the original disk or OS. The browser verifies the source and resulting OS hashes. The Node test runs the page logic against a simulated file selection, checks byte identity and tests rejection of malformed and previously modified images.
 
-When preparing a new version, review the assembled payload, test it and update the approved engine hash, patched OS hash, version strings and release links together. Keep all generated disk images private. Archive anything you need outside `build/` before cleaning test outputs.
+When preparing a new version, review the assembled payload, test it and update the approved engine hash, patched OS hash, version strings and release links together. Keep donor disks and full patched copies private. Archive anything you need outside `build/` before cleaning test outputs.
+
+## Compact SCSI release
+
+The 0.23 image uses three 8 KiB metadata blocks, one directory block and 13 blocks for the 102,208-byte OS. The final block has 4,288 bytes of zero padding. The builder checks the OS hash and creates a fresh filesystem without copying unused space or other files.
+
+~~~powershell
+$compact = Join-Path $run "s1000-delay-0.23-136KiB.hds"
+node scripts/compact.cjs $disk $compact
+Get-FileHash $compact
+node tests/reload.cjs $compact
+node tests/burn-in.cjs $compact 90 load
+node tests/burn-in.cjs $compact 90 recover
+node tests/pressure.cjs unity 38 200 $compact
+~~~
+
+Expected SHA-256 is `ef3c5c09b1e87d650b05fa4fa151d5c2225eae6a4520fbbd84cab0d142875302`.

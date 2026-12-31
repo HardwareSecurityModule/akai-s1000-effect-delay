@@ -2,7 +2,7 @@
 
 ## Controls reference
 
-[▶ Listen to the SH-101 demo](https://raw.githubusercontent.com/HardwareSecurityModule/akai-s1000-effect-delay/main/assets/sh101-s1000-delay.wav) · [Full control guide](docs/CONTROLS.md) · [MIDI value chart](docs/CONTROLS.md#midi-chart) · [Installation](#make-a-boot-disk) · [Download patcher](https://github.com/HardwareSecurityModule/akai-s1000-effect-delay/releases/download/v0.23-alpha/patcher.html)
+[▶ Listen to the SH-101 demo](https://raw.githubusercontent.com/HardwareSecurityModule/akai-s1000-effect-delay/main/assets/sh101-s1000-delay.wav) · [Full control guide](docs/CONTROLS.md) · [MIDI value chart](docs/CONTROLS.md#midi-chart) · [Installation](#make-a-boot-disk) · [Download SCSI disk · 136 KiB](https://github.com/HardwareSecurityModule/akai-s1000-effect-delay/releases/download/v0.23-scsi/s1000-delay-0.23-136KiB.hds)
 
 Turn **CURSOR** to select a field and **DATA** to change it. The table follows the screen from left to right, one row at a time.
 
@@ -45,15 +45,22 @@ Turn an Akai S1000 into a **mono-in, stereo-out tape-style delay**. Play through
 
 ## Make a boot disk
 
-You need an Akai S1000 with at least 2 MB of sample RAM, a way to boot a hard disk image such as PiSCSI, and your own **stock S1000 OS 4.40** on a raw Akai `.hds` image. Use the first volume in the first partition. It must contain exactly one OS file. A ROM dump, floppy image, previous Delay build or Enhanced OS will fail verification.
+[**Download the bootable SCSI disk (136 KiB)**](https://github.com/HardwareSecurityModule/akai-s1000-effect-delay/releases/download/v0.23-scsi/s1000-delay-0.23-136KiB.hds) for the Akai S1000 with at least 2 MB of sample RAM. Mount the raw `.hds` file directly. No patching or extraction is needed.
 
-1. **Back up your disk and save your samples and programs.** Booting Delay clears RAM. Keep your original disk available for recovery.
-2. Download `patcher.html` from the [alpha release](https://github.com/HardwareSecurityModule/akai-s1000-effect-delay/releases/tag/v0.23-alpha). Open the downloaded file in a modern browser. It works offline without installing any tools.
-3. Choose your backup `.hds` file. The patcher checks the disk structure and the original OS checksum, applies the modifications in memory and verifies the result.
-4. Select **Save patched copy**. Use the new filename `s1000-delay-0.23.hds`. Never overwrite your original. The copy includes all other files on that disk, including personal samples.
-5. With the sampler off, mount the new image as a SCSI hard disk. We used PiSCSI **ID 5**, LUN 0. Use a free ID on your bus. For the first test, make this the only bootable disk and remove any floppy.
-6. Mute the mixer return, connect the source to the **left analogue input** and connect **both main outputs** to the mixer. Avoid feeding the return back into its own send.
-7. Power on. Look for **DLY 0.23** on the LCD. The disk uses revision `0x0465` for boot selection. The delay screen identifies the actual release.
+This disk contains only Delay 0.23. All 17 blocks are allocated. Keep your samples and programs on another disk. The delay engine was tested on a real S1000. The compact layout passed cold boot and DISK reload in MAME and awaits a physical rack test.
+
+1. **Save your samples and programs.** Booting Delay clears RAM. Keep your original disk available for recovery.
+2. With the sampler off, mount the new image as a SCSI hard disk. We used PiSCSI **ID 5**, LUN 0. Use a free ID on your bus. For the first test, make this the only bootable disk and remove any floppy.
+3. Mute the mixer return, connect the source to the **left analogue input** and connect **both main outputs** to the mixer. Avoid feeding the return back into its own send.
+4. Power on. Look for **DLY 0.23** on the LCD. The disk uses revision `0x0465` for boot selection. The delay screen identifies the actual release.
+
+### Optional offline patcher
+
+To build a copy on your own disk, start with **stock S1000 OS 4.40** on a raw Akai `.hds` image. Use the first volume in the first partition. It must contain exactly one OS file. A ROM dump, floppy image, previous Delay build or Enhanced OS will fail verification.
+
+1. Download `patcher.html` from the [alpha release](https://github.com/HardwareSecurityModule/akai-s1000-effect-delay/releases/tag/v0.23-alpha). Open the downloaded file in a modern browser. It works offline without installing any tools.
+2. Choose your backup `.hds` file. The patcher checks the disk structure and the original OS checksum, applies the modifications in memory and verifies the result.
+3. Select **Save patched copy**. Use the new filename `s1000-delay-0.23.hds`. Never overwrite your original. The copy includes all other files on that disk, including personal samples.
 
 ## Hear your first echo
 
@@ -94,6 +101,6 @@ Reload clears delay settings and audio. If several bootable disks are connected,
 
 ## Licence
 
-The original code and documentation in this project are licensed under [Apache License 2.0](LICENSE). Akai firmware, ROMs and disk images are excluded from the licence and from this repository. Supply your own original OS. Share the patcher and source, and keep the resulting disk private.
+The original code and documentation in this project are licensed under [Apache License 2.0](LICENSE). The SCSI release image contains modified Akai OS 4.40 firmware. The Apache licence does not cover Akai firmware or ROMs.
 
 This independent project is unaffiliated with Akai.
